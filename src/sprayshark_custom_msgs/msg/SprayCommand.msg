@@ -1,0 +1,2 @@
+bool pump_enable
+bool solenoid_open

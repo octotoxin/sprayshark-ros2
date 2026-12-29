@@ -6,7 +6,7 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 def generate_launch_description():
-    pkg_share = get_package_share_directory('my_robot_description')
+    pkg_share = get_package_share_directory('sprayshark_description')
     xacro_file = os.path.join(pkg_share, 'urdf', 'sprayshark.urdf.xacro')
     rviz_config = os.path.join(pkg_share, 'rviz', 'display.rviz')
 
