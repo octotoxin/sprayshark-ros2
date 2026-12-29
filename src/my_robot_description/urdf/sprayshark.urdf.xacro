@@ -1,0 +1,456 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="tie_rod_robot">
+
+  <!-- ===================================================================== -->
+  <!--                          Robot Dimensions (m)                         -->
+  <!-- ===================================================================== -->
+
+  <!-- Chassis -->
+  <xacro:property name="chassis_length" value="0.510"/>
+  <xacro:property name="chassis_width" value="0.390"/>
+  <xacro:property name="chassis_height" value="0.050"/>
+  <xacro:property name="chassis_top_z" value="${chassis_height / 2.0}"/>
+  <xacro:property name="chassis_bottom_z" value="${-chassis_height / 2.0}"/>
+
+  <!-- Underbody + chassis combined collision box (measured flat from ground) -->
+  <xacro:property name="underbody_clearance" value="0.063"/>
+  <xacro:property name="combined_collision_height" value="${underbody_clearance + chassis_height}"/>
+  <xacro:property name="collision_world_center_z" value="${underbody_clearance + combined_collision_height / 2.0}"/>
+
+  <!-- Wheels (identical 192 mm diameter x 72 mm wide) -->
+  <xacro:property name="wheel_radius" value="0.096"/>
+  <xacro:property name="wheel_width" value="0.072"/>
+
+  <!-- Wheel longitudinal offsets (inward from chassis bumpers) -->
+  <xacro:property name="front_inward_from_edge" value="0.067"/>
+  <xacro:property name="rear_inward_from_edge" value="0.095"/>
+  <xacro:property name="front_wheel_x" value="${chassis_length / 2.0 - front_inward_from_edge}"/> <!-- +0.188 -->
+  <xacro:property name="rear_wheel_x" value="${-chassis_length / 2.0 + rear_inward_from_edge}"/> <!-- -0.160 -->
+
+  <!-- Wheel lateral gaps (chassis side wall to inner tire face) -->
+  <xacro:property name="front_side_gap" value="0.064"/>
+  <xacro:property name="rear_side_gap" value="0.035"/>
+  <xacro:property name="front_wheel_y" value="${chassis_width / 2.0 + front_side_gap + wheel_width / 2.0}"/> <!-- 0.295 -->
+  <xacro:property name="rear_wheel_y" value="${chassis_width / 2.0 + rear_side_gap + wheel_width / 2.0}"/> <!-- 0.266 -->
+
+  <!-- Axle vertical offsets (below top of chassis) -->
+  <xacro:property name="front_axle_below_top" value="0.070"/>
+  <xacro:property name="rear_axle_below_top" value="0.095"/>
+  <xacro:property name="front_axle_z" value="${chassis_top_z - front_axle_below_top}"/> <!-- -0.045 -->
+  <xacro:property name="rear_axle_z" value="${chassis_top_z - rear_axle_below_top}"/> <!-- -0.070 -->
+
+  <!-- Tie-rod steering (parallel +/- 30 deg, kingpin 76 mm inward from wheel center) -->
+  <xacro:property name="steering_pivot_offset" value="0.076"/>
+  <xacro:property name="steering_pivot_y" value="${front_wheel_y - steering_pivot_offset}"/> <!-- 0.219 -->
+  <xacro:property name="max_steer_angle" value="${radians(30.0)}"/>
+
+  <!-- Derived nose-down pitch & base_link height so all 4 wheels touch z = 0 -->
+  <xacro:property name="wheelbase" value="${front_wheel_x - rear_wheel_x}"/> <!-- 0.348 -->
+  <xacro:property name="axle_dz" value="${front_axle_z - rear_axle_z}"/> <!-- 0.025 -->
+  <xacro:property name="chassis_pitch" value="${atan(axle_dz / wheelbase)}"/> <!-- ~0.071716 rad (4.11 deg) -->
+  <xacro:property name="base_link_z" value="${wheel_radius - rear_axle_z * cos(chassis_pitch) + rear_wheel_x * sin(chassis_pitch)}"/> <!-- ~0.154355 -->
+
+  <!-- Horizontal collision box origin expressed inside pitched base_link -->
+  <xacro:property name="collision_dz_world" value="${collision_world_center_z - base_link_z}"/>
+  <xacro:property name="collision_origin_x" value="${-collision_dz_world * sin(chassis_pitch)}"/>
+  <xacro:property name="collision_origin_z" value="${collision_dz_world * cos(chassis_pitch)}"/>
+
+  <!-- Two batteries (124 x 95 x 95 mm LxWxH, 5 mm center gap, facing forward) -->
+  <xacro:property name="battery_length" value="0.124"/>
+  <xacro:property name="battery_width" value="0.095"/>
+  <xacro:property name="battery_height" value="0.095"/>
+  <xacro:property name="battery_gap" value="0.005"/>
+  <!-- Recessed 20 mm from front edge to clear camera body at x = +0.254 m -->
+  <xacro:property name="battery_front_margin" value="0.020"/>
+  <xacro:property name="battery_center_x" value="${chassis_length / 2.0 - battery_front_margin - battery_length / 2.0}"/> <!-- +0.173 -->
+  <xacro:property name="battery_center_y" value="${battery_gap / 2.0 + battery_width / 2.0}"/> <!-- 0.050 -->
+  <xacro:property name="battery_center_z" value="${chassis_top_z + battery_height / 2.0}"/> <!-- +0.0725 -->
+
+  <!-- Sideways tank (216 x 330 x 216 mm LxWxH, long axis along Y) -->
+  <xacro:property name="tank_length" value="0.216"/>
+  <xacro:property name="tank_width" value="0.330"/>
+  <xacro:property name="tank_height" value="0.216"/>
+  <xacro:property name="tank_rear_margin" value="0.020"/>
+  <xacro:property name="tank_center_x" value="${-chassis_length / 2.0 + tank_rear_margin + tank_length / 2.0}"/> <!-- -0.127 -->
+  <xacro:property name="tank_center_z" value="${chassis_top_z + tank_height / 2.0}"/> <!-- +0.133 -->
+
+  <!-- Sensors (in base_link frame) -->
+  <xacro:property name="imu_x" value="0.051"/>
+  <xacro:property name="imu_y" value="-0.057"/> <!-- 57 mm to the right (-Y) -->
+  <xacro:property name="imu_z" value="${chassis_top_z - 0.020}"/> <!-- +0.005 -->
+
+  <xacro:property name="gps_x" value="0.146"/>
+  <xacro:property name="gps_y" value="0.0"/>
+  <xacro:property name="gps_z" value="${chassis_top_z + 0.109}"/> <!-- +0.134 -->
+  <xacro:property name="gps_puck_radius" value="0.025"/>
+  <xacro:property name="gps_puck_height" value="0.028"/> <!-- bottom rests at +0.120 m on batteries -->
+
+  <xacro:property name="camera_x" value="0.254"/>
+  <xacro:property name="camera_y" value="0.0"/>
+  <xacro:property name="camera_z" value="${chassis_top_z + 0.010}"/> <!-- +0.035 -->
+  <xacro:property name="camera_body_depth" value="0.025"/>
+  <xacro:property name="camera_body_width" value="0.090"/>
+  <xacro:property name="camera_body_height" value="0.025"/>
+  <!-- 20 deg down relative to ground = (20 deg - chassis_pitch) relative to base_link -->
+  <xacro:property name="camera_pitch" value="${radians(20.0) - chassis_pitch}"/>
+
+  <!-- ===================================================================== -->
+  <!--                               Materials                               -->
+  <!-- ===================================================================== -->
+
+  <material name="chassis_gray">
+    <color rgba="0.35 0.37 0.40 1.0"/>
+  </material>
+  <material name="wheel_black">
+    <color rgba="0.12 0.12 0.13 1.0"/>
+  </material>
+  <material name="wheel_spoke_silver">
+    <color rgba="0.72 0.74 0.77 1.0"/>
+  </material>
+  <material name="bracket_dark">
+    <color rgba="0.22 0.24 0.27 1.0"/>
+  </material>
+  <material name="battery_blue">
+    <color rgba="0.14 0.33 0.62 1.0"/>
+  </material>
+  <material name="tank_teal">
+    <color rgba="0.20 0.56 0.58 0.95"/>
+  </material>
+  <material name="imu_yellow">
+    <color rgba="0.92 0.76 0.12 1.0"/>
+  </material>
+  <material name="gps_white">
+    <color rgba="0.92 0.92 0.94 1.0"/>
+  </material>
+  <material name="camera_dark">
+    <color rgba="0.10 0.11 0.13 1.0"/>
+  </material>
+
+  <!-- ===================================================================== -->
+  <!--                                Macros                                 -->
+  <!-- ===================================================================== -->
+
+  <!-- Reusable wheel link (cylinder axis along Y + spoke bar to visualize spin) -->
+  <xacro:macro name="wheel_link" params="name side">
+    <link name="${name}">
+      <visual>
+        <origin xyz="0 0 0" rpy="${pi / 2.0} 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+        <material name="wheel_black"/>
+      </visual>
+      <visual>
+        <origin xyz="0 ${side * (wheel_width / 2.0 + 0.001)} 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="${wheel_radius * 1.4} 0.002 0.016"/>
+        </geometry>
+        <material name="wheel_spoke_silver"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${pi / 2.0} 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+      </collision>
+    </link>
+  </xacro:macro>
+
+  <!-- Reusable battery box link -->
+  <xacro:macro name="battery_assembly" params="prefix side">
+    <link name="${prefix}_battery_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="${battery_length} ${battery_width} ${battery_height}"/>
+        </geometry>
+        <material name="battery_blue"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="${battery_length} ${battery_width} ${battery_height}"/>
+        </geometry>
+      </collision>
+    </link>
+
+    <joint name="${prefix}_battery_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${prefix}_battery_link"/>
+      <origin xyz="${battery_center_x} ${side * battery_center_y} ${battery_center_z}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- ===================================================================== -->
+  <!--                        Base Footprint & Chassis                       -->
+  <!-- ===================================================================== -->
+
+  <!-- Ground-projection frame at z = 0 -->
+  <link name="base_footprint"/>
+
+  <!-- base_link origin sits at chassis geometric center, pitched nose-down ~4.11 deg -->
+  <link name="base_link">
+    <!-- Chassis deck visual -->
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+      <material name="chassis_gray"/>
+    </visual>
+
+    <!-- Rear axle drop brackets (visual only) -->
+    <visual>
+      <origin xyz="${rear_wheel_x} 0.183 ${(rear_axle_z + chassis_bottom_z) / 2.0}" rpy="0 0 0"/>
+      <geometry><box size="0.024 0.024 ${chassis_bottom_z - rear_axle_z}"/></geometry>
+      <material name="bracket_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="${rear_wheel_x} 0.2005 ${rear_axle_z}" rpy="0 0 0"/>
+      <geometry><box size="0.024 0.059 0.024"/></geometry>
+      <material name="bracket_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="${rear_wheel_x} -0.183 ${(rear_axle_z + chassis_bottom_z) / 2.0}" rpy="0 0 0"/>
+      <geometry><box size="0.024 0.024 ${chassis_bottom_z - rear_axle_z}"/></geometry>
+      <material name="bracket_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="${rear_wheel_x} -0.2005 ${rear_axle_z}" rpy="0 0 0"/>
+      <geometry><box size="0.024 0.059 0.024"/></geometry>
+      <material name="bracket_dark"/>
+    </visual>
+
+    <!-- Front steering pivot drop brackets (visual only) -->
+    <visual>
+      <origin xyz="${front_wheel_x} 0.183 ${(front_axle_z + chassis_bottom_z) / 2.0}" rpy="0 0 0"/>
+      <geometry><box size="0.024 0.024 ${chassis_bottom_z - front_axle_z}"/></geometry>
+      <material name="bracket_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="${front_wheel_x} 0.195 ${front_axle_z}" rpy="0 0 0"/>
+      <geometry><box size="0.024 0.048 0.024"/></geometry>
+      <material name="bracket_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="${front_wheel_x} -0.183 ${(front_axle_z + chassis_bottom_z) / 2.0}" rpy="0 0 0"/>
+      <geometry><box size="0.024 0.024 ${chassis_bottom_z - front_axle_z}"/></geometry>
+      <material name="bracket_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="${front_wheel_x} -0.195 ${front_axle_z}" rpy="0 0 0"/>
+      <geometry><box size="0.024 0.048 0.024"/></geometry>
+      <material name="bracket_dark"/>
+    </visual>
+
+    <!-- Combined underbody + chassis collision box: horizontal from z = 0.063 m to 0.176 m -->
+    <collision>
+      <origin xyz="${collision_origin_x} 0.0 ${collision_origin_z}" rpy="0 ${-chassis_pitch} 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${combined_collision_height}"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0.0 0.0 ${base_link_z}" rpy="0.0 ${chassis_pitch} 0.0"/>
+  </joint>
+
+  <!-- ===================================================================== -->
+  <!--                  Front Steering Knuckles & Front Wheels               -->
+  <!-- ===================================================================== -->
+
+  <!-- Front Left -->
+  <link name="front_left_steering_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.010" length="0.032"/></geometry>
+      <material name="bracket_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="0 ${steering_pivot_offset / 2.0} 0" rpy="0 0 0"/>
+      <geometry><box size="0.020 ${steering_pivot_offset} 0.020"/></geometry>
+      <material name="bracket_dark"/>
+    </visual>
+  </link>
+
+  <!-- Un-pitch by -chassis_pitch so steering axis stays strictly vertical to ground -->
+  <joint name="front_left_steering_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="front_left_steering_link"/>
+    <origin xyz="${front_wheel_x} ${steering_pivot_y} ${front_axle_z}" rpy="0.0 ${-chassis_pitch} 0.0"/>
+    <axis xyz="0 0 1"/>
+    <!-- effort/velocity are syntax-required URDF placeholders (not physics specs) -->
+    <limit lower="${-max_steer_angle}" upper="${max_steer_angle}" effort="0.0" velocity="0.0"/>
+  </joint>
+
+  <xacro:wheel_link name="front_left_wheel_link" side="1"/>
+
+  <joint name="front_left_wheel_joint" type="continuous">
+    <parent link="front_left_steering_link"/>
+    <child link="front_left_wheel_link"/>
+    <origin xyz="0.0 ${steering_pivot_offset} 0.0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <!-- Front Right (mirrors left knuckle 1:1 for parallel tie-rod steering) -->
+  <link name="front_right_steering_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.010" length="0.032"/></geometry>
+      <material name="bracket_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="0 ${-steering_pivot_offset / 2.0} 0" rpy="0 0 0"/>
+      <geometry><box size="0.020 ${steering_pivot_offset} 0.020"/></geometry>
+      <material name="bracket_dark"/>
+    </visual>
+  </link>
+
+  <joint name="front_right_steering_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="front_right_steering_link"/>
+    <origin xyz="${front_wheel_x} ${-steering_pivot_y} ${front_axle_z}" rpy="0.0 ${-chassis_pitch} 0.0"/>
+    <axis xyz="0 0 1"/>
+    <!-- effort/velocity are syntax-required URDF placeholders (not physics specs) -->
+    <limit lower="${-max_steer_angle}" upper="${max_steer_angle}" effort="0.0" velocity="0.0"/>
+    <mimic joint="front_left_steering_joint" multiplier="1.0" offset="0.0"/>
+  </joint>
+
+  <xacro:wheel_link name="front_right_wheel_link" side="-1"/>
+
+  <joint name="front_right_wheel_joint" type="continuous">
+    <parent link="front_right_steering_link"/>
+    <child link="front_right_wheel_link"/>
+    <origin xyz="0.0 ${-steering_pivot_offset} 0.0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <!-- ===================================================================== -->
+  <!--                        Rear Drive Wheels (RWD)                        -->
+  <!-- ===================================================================== -->
+
+  <xacro:wheel_link name="rear_left_wheel_link" side="1"/>
+
+  <joint name="rear_left_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="rear_left_wheel_link"/>
+    <origin xyz="${rear_wheel_x} ${rear_wheel_y} ${rear_axle_z}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <xacro:wheel_link name="rear_right_wheel_link" side="-1"/>
+
+  <joint name="rear_right_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="rear_right_wheel_link"/>
+    <origin xyz="${rear_wheel_x} ${-rear_wheel_y} ${rear_axle_z}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <!-- ===================================================================== -->
+  <!--                          Batteries & Payload Tank                     -->
+  <!-- ===================================================================== -->
+
+  <xacro:battery_assembly prefix="left" side="1"/>
+  <xacro:battery_assembly prefix="right" side="-1"/>
+
+  <link name="tank_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${tank_length} ${tank_width} ${tank_height}"/>
+      </geometry>
+      <material name="tank_teal"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${tank_length} ${tank_width} ${tank_height}"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="tank_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="tank_link"/>
+    <origin xyz="${tank_center_x} 0.0 ${tank_center_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================================================================== -->
+  <!--                                Sensors                                -->
+  <!-- ===================================================================== -->
+
+  <!-- IMU (mounted straight up: +X forward, +Y left, +Z up) -->
+  <link name="imu_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.030 0.030 0.010"/></geometry>
+      <material name="imu_yellow"/>
+    </visual>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="${imu_x} ${imu_y} ${imu_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- GPS antenna puck center (sits flush on top of the batteries at z = +0.120 m) -->
+  <link name="gps_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="${gps_puck_radius}" length="${gps_puck_height}"/></geometry>
+      <material name="gps_white"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="${gps_puck_radius}" length="${gps_puck_height}"/></geometry>
+    </collision>
+  </link>
+
+  <joint name="gps_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="gps_link"/>
+    <origin xyz="${gps_x} ${gps_y} ${gps_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Camera (20 deg down relative to ground)
+       Standard placeholder sensor specs for future simulation:
+         Type: RGB | Resolution: 1280x720 | Frame rate: 30 Hz
+         Horizontal FOV: 69 deg (1.204 rad) | Clip: near 0.05 m, far 50.0 m -->
+  <link name="camera_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="${camera_body_depth} ${camera_body_width} ${camera_body_height}"/></geometry>
+      <material name="camera_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="${camera_body_depth / 2.0 + 0.003} 0 0" rpy="0 ${pi / 2.0} 0"/>
+      <geometry><cylinder radius="0.008" length="0.006"/></geometry>
+      <material name="wheel_spoke_silver"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="${camera_body_depth} ${camera_body_width} ${camera_body_height}"/></geometry>
+    </collision>
+  </link>
+
+  <joint name="camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="${camera_x} ${camera_y} ${camera_z}" rpy="0.0 ${camera_pitch} 0.0"/>
+  </joint>
+
+  <!-- Standard REP-103 optical frame: +Z forward, +X right, +Y down -->
+  <link name="camera_optical_frame"/>
+
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="${-pi / 2.0} 0.0 ${-pi / 2.0}"/>
+  </joint>
+
+</robot>
