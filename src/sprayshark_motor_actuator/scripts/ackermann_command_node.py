@@ -2,8 +2,8 @@
 
 import math
 
-import rclpy
 from ackermann_msgs.msg import AckermannDriveStamped
+import rclpy
 from rclpy.node import Node
 
 
@@ -38,7 +38,7 @@ def main(args=None):
 
     try:
         node.get_logger().info(
-            'Enter drive commands; enter q at either prompt to quit.')
+            'Enter drive commands; enter q at any prompt to quit.')
         while rclpy.ok():
             speed = _read_float('Speed (m/s): ', allow_quit=True)
             if speed is None:
@@ -48,14 +48,26 @@ def main(args=None):
             if steering_angle is None:
                 break
 
+            acceleration = _read_float('Acceleration (m/s^2): ', allow_quit=True)
+            if acceleration is None:
+                break
+
+            jerk = _read_float('Jerk (m/s^3): ', allow_quit=True)
+            if jerk is None:
+                break
+
             message = AckermannDriveStamped()
             message.header.stamp = node.get_clock().now().to_msg()
             message.drive.speed = speed
             message.drive.steering_angle = steering_angle
+            message.drive.acceleration = acceleration
+            message.drive.jerk = jerk
             node._publisher.publish(message)
             node.get_logger().info(
                 f'Published speed={speed} m/s, '
-                f'steering_angle={steering_angle} rad')
+                f'steering_angle={steering_angle} rad, '
+                f'acceleration={acceleration} m/s^2, '
+                f'jerk={jerk} m/s^3')
     except (EOFError, KeyboardInterrupt):
         node.get_logger().info('Stopping command input.')
     finally:
